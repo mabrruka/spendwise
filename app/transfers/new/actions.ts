@@ -5,8 +5,11 @@ import { Prisma, TransactionType } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/require-user";
 
 export async function createTransfer(formData: FormData) {
+    const userId = await requireUser();
+
     const fromAccountId = String(
         formData.get("fromAccountId") ?? "",
     ).trim();
@@ -83,24 +86,10 @@ export async function createTransfer(formData: FormData) {
 
     await prisma.$transaction(
         async (tx) => {
-            // Find the demo user.
-            const demoUser = await tx.user.findUnique({
-                where: {
-                    email: "demo@spendwise.local",
-                },
-                select: {
-                    id: true,
-                },
-            });
-
-            if (!demoUser) {
-                throw new Error("Demo user not found.");
-            }
-
-            // Both accounts must belong to the demo user.
+            // Both accounts must belong to the signed-in user.
             const accounts = await tx.account.findMany({
                 where: {
-                    userId: demoUser.id,
+                    userId,
                     id: {
                         in: [fromAccountId, toAccountId],
                     },
@@ -109,7 +98,6 @@ export async function createTransfer(formData: FormData) {
                     id: true,
                     name: true,
                     currency: true,
-                    balance: true,
                 },
             });
 
@@ -139,12 +127,11 @@ export async function createTransfer(formData: FormData) {
             }
 
             // Prevent overdrawing the source account.
-            // The conditional update also protects against
-            // concurrent transfers spending the same balance.
+            // Conditional update protects against concurrent transfers.
             const debitResult = await tx.account.updateMany({
                 where: {
                     id: fromAccount.id,
-                    userId: demoUser.id,
+                    userId,
                     balance: {
                         gte: amount,
                     },
@@ -166,6 +153,7 @@ export async function createTransfer(formData: FormData) {
             await tx.account.update({
                 where: {
                     id: toAccount.id,
+                    userId,
                 },
                 data: {
                     balance: {
@@ -183,7 +171,7 @@ export async function createTransfer(formData: FormData) {
                     category: "Transfer",
                     description: description || null,
                     date: transferDate,
-                    userId: demoUser.id,
+                    userId,
                     accountId: fromAccount.id,
                     toAccountId: toAccount.id,
                 },

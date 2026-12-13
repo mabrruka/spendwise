@@ -23,7 +23,8 @@ export async function createTransaction(formData: FormData) {
 
     if (
         typeInput !== TransactionType.INCOME &&
-        typeInput !== TransactionType.EXPENSE
+        typeInput !== TransactionType.EXPENSE &&
+        typeInput !== TransactionType.REFUND
     ) {
         throw new Error("Invalid transaction type.");
     }
@@ -82,15 +83,21 @@ export async function createTransaction(formData: FormData) {
             },
         });
 
+        // Income and refunds increase the account balance.
+        // Expenses decrease the account balance.
+        const increasesBalance =
+            type === TransactionType.INCOME ||
+            type === TransactionType.REFUND;
+
         await tx.account.update({
             where: {
                 id: account.id,
+                userId,
             },
             data: {
-                balance:
-                    type === TransactionType.INCOME
-                        ? { increment: amount }
-                        : { decrement: amount },
+                balance: increasesBalance
+                    ? { increment: amount }
+                    : { decrement: amount },
             },
         });
     });
@@ -100,6 +107,9 @@ export async function createTransaction(formData: FormData) {
     revalidatePath("/accounts");
     revalidatePath("/transactions");
     revalidatePath("/transactions/new");
+    revalidatePath("/budgets");
+    revalidatePath("/analytics");
+    revalidatePath("/reports");
 
     redirect("/dashboard");
 }

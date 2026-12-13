@@ -4,11 +4,14 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/require-user";
 
 export async function updateAccount(
     accountId: string,
     formData: FormData,
 ) {
+    const userId = await requireUser();
+
     const name = String(formData.get("name") ?? "").trim();
     const type = String(formData.get("type") ?? "").trim();
 
@@ -32,25 +35,11 @@ export async function updateAccount(
         throw new Error("Please select a valid account type.");
     }
 
-    // Find the demo user.
-    const demoUser = await prisma.user.findUnique({
-        where: {
-            email: "demo@spendwise.local",
-        },
-        select: {
-            id: true,
-        },
-    });
-
-    if (!demoUser) {
-        throw new Error("Demo user not found.");
-    }
-
-    // Update only an account belonging to the demo user.
+    // Update only an account belonging to the signed-in user.
     const result = await prisma.account.updateMany({
         where: {
             id: accountId,
-            userId: demoUser.id,
+            userId,
         },
         data: {
             name,

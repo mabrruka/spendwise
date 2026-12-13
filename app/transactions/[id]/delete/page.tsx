@@ -1,8 +1,10 @@
 
 import Link from "next/link";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/require-user";
 import { deleteTransaction } from "../../actions";
 
 type DeletePageProps = {
@@ -21,14 +23,15 @@ function formatMoney(amount: string, currency: string) {
 async function DeleteConfirmation({
                                       params,
                                   }: DeletePageProps) {
+    await connection();
+
+    const userId = await requireUser();
     const { id } = await params;
 
     const transaction = await prisma.transaction.findFirst({
         where: {
             id,
-            user: {
-                email: "demo@spendwise.local",
-            },
+            userId,
         },
         include: {
             account: {
@@ -61,7 +64,10 @@ async function DeleteConfirmation({
         );
     }
 
-    const deleteAction = deleteTransaction.bind(null, transaction.id);
+    const deleteAction = deleteTransaction.bind(
+        null,
+        transaction.id,
+    );
 
     return (
         <div className="mt-8 max-w-xl rounded-2xl border border-red-200 bg-white p-6 shadow-sm sm:p-8">
@@ -76,42 +82,42 @@ async function DeleteConfirmation({
 
             <div className="mt-6 space-y-3 rounded-xl bg-slate-50 p-5">
                 <div className="flex justify-between gap-4">
-          <span className="text-sm text-slate-500">
-            Transaction
-          </span>
+                    <span className="text-sm text-slate-500">
+                        Transaction
+                    </span>
                     <span className="text-sm font-semibold">
-            {transaction.title}
-          </span>
+                        {transaction.title}
+                    </span>
                 </div>
 
                 <div className="flex justify-between gap-4">
-          <span className="text-sm text-slate-500">
-            Amount
-          </span>
+                    <span className="text-sm text-slate-500">
+                        Amount
+                    </span>
                     <span className="text-sm font-semibold">
-            {formatMoney(
-                transaction.amount.toString(),
-                transaction.account.currency,
-            )}
-          </span>
+                        {formatMoney(
+                            transaction.amount.toString(),
+                            transaction.account.currency,
+                        )}
+                    </span>
                 </div>
 
                 <div className="flex justify-between gap-4">
-          <span className="text-sm text-slate-500">
-            Type
-          </span>
+                    <span className="text-sm text-slate-500">
+                        Type
+                    </span>
                     <span className="text-sm font-semibold capitalize">
-            {transaction.type.toLowerCase()}
-          </span>
+                        {transaction.type.toLowerCase()}
+                    </span>
                 </div>
 
                 <div className="flex justify-between gap-4">
-          <span className="text-sm text-slate-500">
-            Account
-          </span>
+                    <span className="text-sm text-slate-500">
+                        Account
+                    </span>
                     <span className="text-sm font-semibold">
-            {transaction.account.name}
-          </span>
+                        {transaction.account.name}
+                    </span>
                 </div>
             </div>
 

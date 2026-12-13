@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Prisma, TransactionType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/require-user";
 
 type FilterParams = {
     search?: string;
@@ -38,6 +39,8 @@ async function TransactionsContent({
                                    }: {
     filters: FilterParams;
 }) {
+    const userId = await requireUser();
+
     const search = (filters.search ?? "").trim();
     const type = filters.type ?? "ALL";
     const accountId = filters.account ?? "ALL";
@@ -49,15 +52,9 @@ async function TransactionsContent({
             ? (type as TransactionType)
             : undefined;
 
-    // Each filter is combined with AND.
-    // OR is used only within the search and account conditions.
     const where: Prisma.TransactionWhereInput = {
-        user: {
-            email: "demo@spendwise.local",
-        },
-
+        userId,
         AND: [
-            // Search by title OR category.
             ...(search
                 ? [
                     {
@@ -79,7 +76,6 @@ async function TransactionsContent({
                 ]
                 : []),
 
-            // Filter by transaction type.
             ...(validType
                 ? [
                     {
@@ -88,8 +84,6 @@ async function TransactionsContent({
                 ]
                 : []),
 
-            // Match transactions involving the selected account.
-            // For transfers, check both source and destination.
             ...(accountId !== "ALL"
                 ? [
                     {
@@ -111,9 +105,7 @@ async function TransactionsContent({
     const [accounts, transactions] = await Promise.all([
         prisma.account.findMany({
             where: {
-                user: {
-                    email: "demo@spendwise.local",
-                },
+                userId,
             },
             orderBy: {
                 name: "asc",
@@ -147,7 +139,6 @@ async function TransactionsContent({
         }),
     ]);
 
-    // Transfers do not count as income.
     const income = transactions
         .filter(
             (transaction) => transaction.type === "INCOME",
@@ -158,7 +149,6 @@ async function TransactionsContent({
             0,
         );
 
-    // Transfers do not count as expenses.
     const expenses = transactions
         .filter(
             (transaction) => transaction.type === "EXPENSE",
@@ -171,13 +161,11 @@ async function TransactionsContent({
 
     return (
         <>
-            {/* Search and filters */}
             <form
                 action="/transactions"
                 method="GET"
                 className="mt-8 grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-4"
             >
-                {/* Search */}
                 <div>
                     <label
                         htmlFor="search"
@@ -196,7 +184,6 @@ async function TransactionsContent({
                     />
                 </div>
 
-                {/* Transaction type */}
                 <div>
                     <label
                         htmlFor="type"
@@ -218,7 +205,6 @@ async function TransactionsContent({
                     </select>
                 </div>
 
-                {/* Account */}
                 <div>
                     <label
                         htmlFor="account"
@@ -252,7 +238,6 @@ async function TransactionsContent({
                     </select>
                 </div>
 
-                {/* Filter actions */}
                 <div className="flex items-end gap-2">
                     <button
                         type="submit"
@@ -270,9 +255,7 @@ async function TransactionsContent({
                 </div>
             </form>
 
-            {/* Summary cards */}
             <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                {/* Transaction count */}
                 <div className="rounded-2xl border border-slate-200 bg-white p-5">
                     <p className="text-sm text-slate-500">
                         Matching transactions
@@ -283,7 +266,6 @@ async function TransactionsContent({
                     </p>
                 </div>
 
-                {/* Income */}
                 <div className="rounded-2xl border border-slate-200 bg-white p-5">
                     <p className="text-sm text-slate-500">
                         Filtered income
@@ -294,7 +276,6 @@ async function TransactionsContent({
                     </p>
                 </div>
 
-                {/* Expenses */}
                 <div className="rounded-2xl border border-slate-200 bg-white p-5">
                     <p className="text-sm text-slate-500">
                         Filtered expenses
@@ -306,7 +287,6 @@ async function TransactionsContent({
                 </div>
             </div>
 
-            {/* Transactions table */}
             <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div className="border-b border-slate-100 px-6 py-5">
                     <h2 className="font-bold">
@@ -343,23 +323,18 @@ async function TransactionsContent({
                                 <th className="px-6 py-4 font-semibold">
                                     Transaction
                                 </th>
-
                                 <th className="px-6 py-4 font-semibold">
                                     Date
                                 </th>
-
                                 <th className="px-6 py-4 font-semibold">
                                     Category
                                 </th>
-
                                 <th className="px-6 py-4 font-semibold">
                                     Account
                                 </th>
-
                                 <th className="px-6 py-4 text-right font-semibold">
                                     Amount
                                 </th>
-
                                 <th className="px-6 py-4 text-right font-semibold">
                                     Actions
                                 </th>
@@ -386,7 +361,6 @@ async function TransactionsContent({
                                         key={transaction.id}
                                         className="transition hover:bg-slate-50"
                                     >
-                                        {/* Transaction details */}
                                         <td className="px-6 py-4">
                                             <div className="flex items-center gap-3">
                                                 <div
@@ -423,22 +397,18 @@ async function TransactionsContent({
                                             </div>
                                         </td>
 
-                                        {/* Date */}
                                         <td className="px-6 py-4 text-sm text-slate-600">
                                             {formatDate(transaction.date)}
                                         </td>
 
-                                        {/* Category */}
                                         <td className="px-6 py-4 text-sm text-slate-600">
                                             {transaction.category}
                                         </td>
 
-                                        {/* Source / destination */}
                                         <td className="px-6 py-4 text-sm text-slate-600">
                                             {accountDisplay}
                                         </td>
 
-                                        {/* Amount */}
                                         <td
                                             className={`px-6 py-4 text-right text-sm font-semibold ${
                                                 isIncome
@@ -460,12 +430,11 @@ async function TransactionsContent({
                                             )}
                                         </td>
 
-                                        {/* Actions */}
                                         <td className="px-6 py-4 text-right">
                                             {isTransfer ? (
                                                 <span className="text-xs text-slate-400">
-                            Not editable
-                          </span>
+                                                        Not editable
+                                                    </span>
                                             ) : (
                                                 <div className="flex items-center justify-end gap-2">
                                                     <Link

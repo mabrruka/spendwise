@@ -5,11 +5,14 @@ import { Prisma, TransactionType } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/require-user";
 
 export async function deleteTransaction(
     transactionId: string,
     formData: FormData,
 ) {
+    const userId = await requireUser();
+
     const confirmation = String(
         formData.get("confirmation") ?? "",
     );
@@ -20,23 +23,10 @@ export async function deleteTransaction(
 
     await prisma.$transaction(
         async (tx) => {
-            const demoUser = await tx.user.findUnique({
-                where: {
-                    email: "demo@spendwise.local",
-                },
-                select: {
-                    id: true,
-                },
-            });
-
-            if (!demoUser) {
-                throw new Error("Demo user not found.");
-            }
-
             const transaction = await tx.transaction.findFirst({
                 where: {
                     id: transactionId,
-                    userId: demoUser.id,
+                    userId,
                 },
             });
 
@@ -52,14 +42,19 @@ export async function deleteTransaction(
 
             const amount = new Prisma.Decimal(transaction.amount);
 
+            // Reverse the transaction's original balance effect.
+            // Income and refunds increased the account balance.
+            // Expenses decreased the account balance.
             const balanceAdjustment =
-                transaction.type === TransactionType.INCOME
+                transaction.type === TransactionType.INCOME ||
+                transaction.type === TransactionType.REFUND
                     ? amount.negated()
                     : amount;
 
             await tx.account.update({
                 where: {
                     id: transaction.accountId,
+                    userId,
                 },
                 data: {
                     balance: {
@@ -71,6 +66,7 @@ export async function deleteTransaction(
             await tx.transaction.delete({
                 where: {
                     id: transaction.id,
+                    userId,
                 },
             });
         },
@@ -80,7 +76,12 @@ export async function deleteTransaction(
     );
 
     revalidatePath("/");
+    revalidatePath("/dashboard");
+    revalidatePath("/accounts");
     revalidatePath("/transactions");
+    revalidatePath("/budgets");
+    revalidatePath("/analytics");
+    revalidatePath("/reports");
 
     redirect("/transactions");
 }

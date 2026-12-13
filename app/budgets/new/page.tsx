@@ -25,13 +25,12 @@ const EXPENSE_CATEGORIES = [
 async function NewBudgetForm({
                                  searchParams,
                              }: NewBudgetPageProps) {
+    // Opt into request-time rendering before reading the current date.
     await connection();
 
     const params = await searchParams;
 
-    const currentMonth = new Date()
-        .toISOString()
-        .slice(0, 7);
+    const currentMonth = new Date().toISOString().slice(0, 7);
 
     const requestedMonth =
         typeof params.month === "string"
@@ -49,10 +48,7 @@ async function NewBudgetForm({
             className="mt-8 space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
         >
             <div>
-                <label
-                    htmlFor="category"
-                    className="mb-2 block text-sm font-semibold text-slate-700"
-                >
+                <label htmlFor="category" className="mb-2 block text-sm font-semibold text-slate-700">
                     Expense category
                 </label>
 
@@ -61,11 +57,9 @@ async function NewBudgetForm({
                     name="category"
                     defaultValue=""
                     required
-                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 outline-none focus:border-emerald-500"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3"
                 >
-                    <option value="" disabled>
-                        Select a category
-                    </option>
+                    <option value="" disabled>Select a category</option>
 
                     {EXPENSE_CATEGORIES.map((category) => (
                         <option key={category} value={category}>
@@ -75,16 +69,12 @@ async function NewBudgetForm({
                 </select>
 
                 <p className="mt-2 text-xs text-slate-500">
-                    Spending in this category will count toward
-                    the budget automatically.
+                    Spending in this category will count toward the budget automatically.
                 </p>
             </div>
 
             <div>
-                <label
-                    htmlFor="amount"
-                    className="mb-2 block text-sm font-semibold text-slate-700"
-                >
+                <label htmlFor="amount" className="mb-2 block text-sm font-semibold text-slate-700">
                     Monthly spending limit (USD)
                 </label>
 
@@ -97,15 +87,12 @@ async function NewBudgetForm({
                     step="0.01"
                     placeholder="e.g. 500.00"
                     required
-                    className="w-full rounded-xl border border-slate-300 px-4 py-3 outline-none focus:border-emerald-500"
+                    className="w-full rounded-xl border border-slate-300 px-4 py-3"
                 />
             </div>
 
             <div>
-                <label
-                    htmlFor="month"
-                    className="mb-2 block text-sm font-semibold text-slate-700"
-                >
+                <label htmlFor="month" className="mb-2 block text-sm font-semibold text-slate-700">
                     Budget month
                 </label>
 
@@ -117,7 +104,7 @@ async function NewBudgetForm({
                     min="2000-01"
                     max="2100-12"
                     required
-                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 outline-none focus:border-emerald-500"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3"
                 />
 
                 <p className="mt-2 text-xs text-slate-500">
@@ -125,17 +112,39 @@ async function NewBudgetForm({
                 </p>
             </div>
 
+            <div className="rounded-xl border border-slate-200 p-4">
+                <label htmlFor="repeatMonthly" className="flex cursor-pointer items-start gap-3">
+                    <input
+                        id="repeatMonthly"
+                        name="repeatMonthly"
+                        type="checkbox"
+                        value="true"
+                        className="mt-1 h-4 w-4 accent-emerald-600"
+                    />
+
+                    <span>
+                        <span className="block text-sm font-semibold text-slate-800">
+                            Repeat every month
+                        </span>
+
+                        <span className="mt-1 block text-xs leading-5 text-slate-500">
+                            Automatically apply this category and spending limit every month until you stop the recurring budget.
+                        </span>
+                    </span>
+                </label>
+            </div>
+
             <div className="flex flex-wrap gap-3 border-t border-slate-100 pt-6">
                 <button
                     type="submit"
-                    className="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700"
+                    className="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white hover:bg-emerald-700"
                 >
                     Create budget
                 </button>
 
                 <Link
                     href={`/budgets?month=${selectedMonth}`}
-                    className="rounded-xl border border-slate-300 px-6 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                    className="rounded-xl border border-slate-300 px-6 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                 >
                     Cancel
                 </Link>

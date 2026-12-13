@@ -1,8 +1,10 @@
 
 import Link from "next/link";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/require-user";
 import { updateBudget } from "./actions";
 
 type EditBudgetPageProps = {
@@ -12,14 +14,15 @@ type EditBudgetPageProps = {
 async function EditBudgetForm({
                                   params,
                               }: EditBudgetPageProps) {
+    await connection();
+
     const { id } = await params;
+    const userId = await requireUser();
 
     const budget = await prisma.budget.findFirst({
         where: {
             id,
-            user: {
-                email: "demo@spendwise.local",
-            },
+            userId,
         },
     });
 

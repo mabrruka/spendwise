@@ -11,6 +11,7 @@ enum TransactionType {
   INCOME
   EXPENSE
   TRANSFER
+  REFUND
 }
 
 model User {
@@ -25,6 +26,8 @@ model User {
   transactions     Transaction[]
   budgets          Budget[]
   financialProfile FinancialProfile?
+  recurringBudgets RecurringBudget[]
+  statementImports StatementImport[]
 }
 
 model Account {
@@ -39,11 +42,14 @@ model Account {
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  // Income, expenses, and outgoing transfers
+  // Income, expenses, refunds, and outgoing transfers
   transactions Transaction[] @relation("SourceAccount")
 
   // Incoming transfers
   incomingTransfers Transaction[] @relation("DestinationAccount")
+
+  // Imported bank statements
+  statementImports StatementImport[]
 
   @@index([userId])
 }
@@ -70,9 +76,36 @@ model Transaction {
   toAccountId String?
   toAccount   Account? @relation("DestinationAccount", fields: [toAccountId], references: [id], onDelete: Restrict)
 
+  // Optional CSV import information
+  statementImportId String?
+  statementImport   StatementImport? @relation(fields: [statementImportId], references: [id], onDelete: SetNull)
+
+  sourceRowNumber Int?
+
+  @@unique([statementImportId, sourceRowNumber])
   @@index([userId, date])
   @@index([accountId, date])
   @@index([toAccountId, date])
+}
+
+model StatementImport {
+  id               String   @id @default(cuid())
+  originalFilename String
+  fileHash         String
+  rowCount         Int
+  createdAt        DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  accountId String
+  account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  transactions Transaction[]
+
+  @@unique([userId, fileHash])
+  @@index([userId, createdAt])
+  @@index([accountId])
 }
 
 model Budget {
@@ -105,4 +138,20 @@ model FinancialProfile {
 
   userId String @unique
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model RecurringBudget {
+  id         String   @id @default(cuid())
+  category   String
+  amount     Decimal  @db.Decimal(14, 2)
+  startMonth DateTime @db.Date
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, category])
+  @@index([userId, isActive, startMonth])
 }

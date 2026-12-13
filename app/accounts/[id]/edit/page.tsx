@@ -1,8 +1,10 @@
 
 import Link from "next/link";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/require-user";
 import { updateAccount } from "./actions";
 
 type EditAccountPageProps = {
@@ -24,14 +26,15 @@ function formatMoney(
 async function EditAccountForm({
                                    params,
                                }: EditAccountPageProps) {
+    await connection();
+
+    const userId = await requireUser();
     const { id } = await params;
 
     const account = await prisma.account.findFirst({
         where: {
             id,
-            user: {
-                email: "demo@spendwise.local",
-            },
+            userId,
         },
     });
 
@@ -163,7 +166,7 @@ async function EditAccountForm({
 
                         <Link
                             href="/accounts"
-                            className="rounded-xl border border-slate-300 px-6 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                            className="rounded-xl border border-slate-300 px-6 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                         >
                             Cancel
                         </Link>

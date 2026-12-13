@@ -1,6 +1,8 @@
 
 import { NextRequest, NextResponse } from "next/server";
+import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/require-user";
 
 const ALLOWED_PERIODS = [3, 6, 12, 24];
 
@@ -16,6 +18,11 @@ function csvCell(value: string | number | null | undefined) {
 }
 
 export async function GET(request: NextRequest) {
+    await connection();
+
+    // Require authentication.
+    const userId = await requireUser();
+
     const requestedPeriod = Number(
         request.nextUrl.searchParams.get("period") ?? "12",
     );
@@ -42,11 +49,10 @@ export async function GET(request: NextRequest) {
         ),
     );
 
+    // Retrieve only this user's transactions.
     const transactions = await prisma.transaction.findMany({
         where: {
-            user: {
-                email: "demo@spendwise.local",
-            },
+            userId,
             type: {
                 in: ["INCOME", "EXPENSE"],
             },

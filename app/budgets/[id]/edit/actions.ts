@@ -5,11 +5,14 @@ import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/require-user";
 
 export async function updateBudget(
     budgetId: string,
     formData: FormData,
 ) {
+    const userId = await requireUser();
+
     const amountInput = String(
         formData.get("amount") ?? "",
     ).trim();
@@ -29,19 +32,10 @@ export async function updateBudget(
         throw new Error("Invalid budget amount.");
     }
 
-    const user = await prisma.user.findUnique({
-        where: { email: "demo@spendwise.local" },
-        select: { id: true },
-    });
-
-    if (!user) {
-        throw new Error("Demo user not found.");
-    }
-
     const budget = await prisma.budget.findFirst({
         where: {
             id: budgetId,
-            userId: user.id,
+            userId,
         },
     });
 
@@ -50,8 +44,13 @@ export async function updateBudget(
     }
 
     await prisma.budget.update({
-        where: { id: budget.id },
-        data: { amount },
+        where: {
+            id: budget.id,
+            userId,
+        },
+        data: {
+            amount,
+        },
     });
 
     const month = budget.month.toISOString().slice(0, 7);

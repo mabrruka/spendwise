@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 
-type TransactionType = "INCOME" | "EXPENSE";
+type TransactionType = "INCOME" | "EXPENSE" | "REFUND";
 
 type EditCategoryFieldsProps = {
     initialType: TransactionType;
@@ -42,9 +42,9 @@ export default function EditCategoryFields({
     const [category, setCategory] = useState(initialCategory);
 
     const categories =
-        type === "EXPENSE"
-            ? EXPENSE_CATEGORIES
-            : INCOME_CATEGORIES;
+        type === "INCOME"
+            ? INCOME_CATEGORIES
+            : EXPENSE_CATEGORIES;
 
     // Preserve categories from older transactions,
     // even when they aren't in the predefined list.
@@ -84,6 +84,7 @@ export default function EditCategoryFields({
                 >
                     <option value="EXPENSE">Expense</option>
                     <option value="INCOME">Income</option>
+                    <option value="REFUND">Refund</option>
                 </select>
             </div>
 
@@ -117,8 +118,9 @@ export default function EditCategoryFields({
                 </select>
 
                 <p className="mt-2 text-xs text-slate-500">
-                    Categories are based on the selected transaction type.
-                    Existing custom categories are preserved.
+                    {type === "REFUND"
+                        ? "Select the category of the original expense being refunded."
+                        : "Categories are based on the selected transaction type. Existing custom categories are preserved."}
                 </p>
             </div>
         </>

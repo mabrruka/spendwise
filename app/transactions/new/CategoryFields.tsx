@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 
-type TransactionType = "INCOME" | "EXPENSE";
+type TransactionType = "INCOME" | "EXPENSE" | "REFUND";
 
 const EXPENSE_CATEGORIES = [
     "Groceries",
@@ -30,9 +30,9 @@ export default function CategoryFields() {
     const [type, setType] = useState<TransactionType>("EXPENSE");
 
     const categories =
-        type === "EXPENSE"
-            ? EXPENSE_CATEGORIES
-            : INCOME_CATEGORIES;
+        type === "INCOME"
+            ? INCOME_CATEGORIES
+            : EXPENSE_CATEGORIES;
 
     return (
         <>
@@ -56,6 +56,7 @@ export default function CategoryFields() {
                 >
                     <option value="EXPENSE">Expense</option>
                     <option value="INCOME">Income</option>
+                    <option value="REFUND">Refund</option>
                 </select>
             </div>
 
@@ -87,10 +88,11 @@ export default function CategoryFields() {
                 </select>
 
                 <p className="mt-2 text-xs text-slate-500">
-                    Categories are based on the selected transaction type.
+                    {type === "REFUND"
+                        ? "Select the category of the original expense being refunded."
+                        : "Categories are based on the selected transaction type."}
                 </p>
             </div>
         </>
     );
 }
-

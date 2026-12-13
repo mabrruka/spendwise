@@ -1,8 +1,10 @@
 
 import Link from "next/link";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/require-user";
 import { deleteBudget } from "./actions";
 
 type DeleteBudgetPageProps = {
@@ -12,14 +14,15 @@ type DeleteBudgetPageProps = {
 async function DeleteBudgetContent({
                                        params,
                                    }: DeleteBudgetPageProps) {
+    await connection();
+
     const { id } = await params;
+    const userId = await requireUser();
 
     const budget = await prisma.budget.findFirst({
         where: {
             id,
-            user: {
-                email: "demo@spendwise.local",
-            },
+            userId,
         },
     });
 
@@ -69,11 +72,11 @@ async function DeleteBudgetContent({
                     <p className="mt-2 text-sm text-slate-500">
                         Monthly limit:{" "}
                         <span className="font-semibold text-slate-900">
-              {new Intl.NumberFormat("en-US", {
-                  style: "currency",
-                  currency: "USD",
-              }).format(Number(budget.amount))}
-            </span>
+                            {new Intl.NumberFormat("en-US", {
+                                style: "currency",
+                                currency: "USD",
+                            }).format(Number(budget.amount))}
+                        </span>
                     </p>
 
                     <div className="mt-6 rounded-xl bg-rose-50 p-4">

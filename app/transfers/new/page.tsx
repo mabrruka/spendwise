@@ -1,7 +1,9 @@
 
 import Link from "next/link";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/require-user";
 import { createTransfer } from "./actions";
 
 function formatMoney(amount: string, currency: string) {
@@ -12,11 +14,13 @@ function formatMoney(amount: string, currency: string) {
 }
 
 async function TransferForm() {
+    await connection();
+
+    const userId = await requireUser();
+
     const accounts = await prisma.account.findMany({
         where: {
-            user: {
-                email: "demo@spendwise.local",
-            },
+            userId,
         },
         orderBy: {
             name: "asc",

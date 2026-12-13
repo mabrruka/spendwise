@@ -4,11 +4,14 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/require-user";
 
 export async function deleteBudget(
     budgetId: string,
     formData: FormData,
 ) {
+    const userId = await requireUser();
+
     const confirmation = String(
         formData.get("confirmation") ?? "",
     ).trim();
@@ -19,19 +22,10 @@ export async function deleteBudget(
         );
     }
 
-    const user = await prisma.user.findUnique({
-        where: { email: "demo@spendwise.local" },
-        select: { id: true },
-    });
-
-    if (!user) {
-        throw new Error("Demo user not found.");
-    }
-
     const budget = await prisma.budget.findFirst({
         where: {
             id: budgetId,
-            userId: user.id,
+            userId,
         },
     });
 
@@ -44,7 +38,7 @@ export async function deleteBudget(
     await prisma.budget.deleteMany({
         where: {
             id: budgetId,
-            userId: user.id,
+            userId,
         },
     });
 

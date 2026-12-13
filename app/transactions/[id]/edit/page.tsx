@@ -1,8 +1,10 @@
 
 import Link from "next/link";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/require-user";
 import { updateTransaction } from "./actions";
 import EditCategoryFields from "./EditCategoryFields";
 
@@ -19,15 +21,16 @@ function formatDateForInput(date: Date) {
 async function EditTransactionForm({
                                        params,
                                    }: EditTransactionPageProps) {
+    await connection();
+
+    const userId = await requireUser();
     const { id } = await params;
 
     const [transaction, accounts] = await Promise.all([
         prisma.transaction.findFirst({
             where: {
                 id,
-                user: {
-                    email: "demo@spendwise.local",
-                },
+                userId,
             },
             include: {
                 account: true,
@@ -36,9 +39,7 @@ async function EditTransactionForm({
 
         prisma.account.findMany({
             where: {
-                user: {
-                    email: "demo@spendwise.local",
-                },
+                userId,
             },
             orderBy: {
                 name: "asc",
@@ -137,9 +138,7 @@ async function EditTransactionForm({
                         name="date"
                         type="date"
                         required
-                        defaultValue={formatDateForInput(
-                            transaction.date,
-                        )}
+                        defaultValue={formatDateForInput(transaction.date)}
                         className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-emerald-500"
                     />
                 </div>

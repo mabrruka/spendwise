@@ -22,6 +22,11 @@ const EXPENSE_CATEGORIES = [
 export async function createBudget(formData: FormData) {
     const userId = await requireUser();
 
+    console.log(
+        "App Prisma recurringBudget:",
+        typeof prisma.recurringBudget,
+    );
+
     const category = String(
         formData.get("category") ?? "",
     ).trim();
@@ -34,10 +39,15 @@ export async function createBudget(formData: FormData) {
         formData.get("month") ?? "",
     ).trim();
 
+    const repeatMonthly =
+        formData.get("repeatMonthly") === "true";
+
+    // Validate category.
     if (!EXPENSE_CATEGORIES.includes(category)) {
         throw new Error("Please select a valid expense category.");
     }
 
+    // Validate amount.
     if (!/^\d+(\.\d{1,2})?$/.test(amountInput)) {
         throw new Error(
             "Enter a valid budget amount with up to two decimal places.",
@@ -55,6 +65,7 @@ export async function createBudget(formData: FormData) {
         );
     }
 
+    // Validate month.
     const monthMatch = /^(\d{4})-(\d{2})$/.exec(monthInput);
 
     if (!monthMatch) {
@@ -78,13 +89,45 @@ export async function createBudget(formData: FormData) {
     );
 
     try {
-        await prisma.budget.create({
-            data: {
-                category,
-                amount,
-                month,
-                userId,
-            },
+        await prisma.$transaction(async (tx) => {
+            console.log(
+                "Transaction recurringBudget:",
+                typeof tx.recurringBudget,
+            );
+
+            // Create the budget for the selected month.
+            await tx.budget.create({
+                data: {
+                    category,
+                    amount,
+                    month,
+                    userId,
+                },
+            });
+
+            // Save or reactivate the recurring rule if selected.
+            if (repeatMonthly) {
+                await tx.recurringBudget.upsert({
+                    where: {
+                        userId_category: {
+                            userId,
+                            category,
+                        },
+                    },
+                    create: {
+                        category,
+                        amount,
+                        startMonth: month,
+                        isActive: true,
+                        userId,
+                    },
+                    update: {
+                        amount,
+                        startMonth: month,
+                        isActive: true,
+                    },
+                });
+            }
         });
     } catch (error) {
         if (
@@ -92,7 +135,7 @@ export async function createBudget(formData: FormData) {
             error.code === "P2002"
         ) {
             throw new Error(
-                "A budget already exists for this category and month.",
+                "A budget already exists for this category and month, or a conflicting recurring budget exists.",
             );
         }
 

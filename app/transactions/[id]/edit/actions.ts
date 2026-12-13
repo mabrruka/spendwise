@@ -5,11 +5,14 @@ import { Prisma, TransactionType } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { requireUser } from "@/lib/require-user";
 
 export async function updateTransaction(
     transactionId: string,
     formData: FormData,
 ) {
+    const userId = await requireUser();
+
     const title = String(formData.get("title") ?? "").trim();
     const amountInput = String(formData.get("amount") ?? "").trim();
     const typeInput = String(formData.get("type") ?? "");
@@ -23,7 +26,8 @@ export async function updateTransaction(
 
     if (
         typeInput !== TransactionType.INCOME &&
-        typeInput !== TransactionType.EXPENSE
+        typeInput !== TransactionType.EXPENSE &&
+        typeInput !== TransactionType.REFUND
     ) {
         throw new Error("Invalid transaction type.");
     }
@@ -36,8 +40,11 @@ export async function updateTransaction(
 
     const amount = new Prisma.Decimal(amountInput);
 
-    if (amount.lte(0)) {
-        throw new Error("Amount must be greater than zero.");
+    if (
+        amount.lte(0) ||
+        amount.greaterThan("999999999999.99")
+    ) {
+        throw new Error("Amount is outside the supported range.");
     }
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateInput)) {
@@ -55,23 +62,10 @@ export async function updateTransaction(
 
     await prisma.$transaction(
         async (tx) => {
-            const demoUser = await tx.user.findUnique({
-                where: {
-                    email: "demo@spendwise.local",
-                },
-                select: {
-                    id: true,
-                },
-            });
-
-            if (!demoUser) {
-                throw new Error("Demo user not found.");
-            }
-
             const existing = await tx.transaction.findFirst({
                 where: {
                     id: transactionId,
-                    userId: demoUser.id,
+                    userId,
                 },
             });
 
@@ -88,7 +82,7 @@ export async function updateTransaction(
             const newAccount = await tx.account.findFirst({
                 where: {
                     id: accountId,
-                    userId: demoUser.id,
+                    userId,
                 },
             });
 
@@ -96,15 +90,30 @@ export async function updateTransaction(
                 throw new Error("Selected account not found.");
             }
 
+            // Keep imported transactions linked to their
+            // original statement account.
+            if (
+                existing.statementImportId &&
+                existing.accountId !== accountId
+            ) {
+                throw new Error(
+                    "Imported transactions cannot be moved to another account.",
+                );
+            }
+
             const oldAmount = new Prisma.Decimal(existing.amount);
 
+            // Reverse the original transaction's balance effect.
             const reverseOldEffect =
-                existing.type === TransactionType.INCOME
+                existing.type === TransactionType.INCOME ||
+                existing.type === TransactionType.REFUND
                     ? oldAmount.negated()
                     : oldAmount;
 
+            // Apply the updated transaction's balance effect.
             const applyNewEffect =
-                typeInput === TransactionType.INCOME
+                typeInput === TransactionType.INCOME ||
+                typeInput === TransactionType.REFUND
                     ? amount
                     : amount.negated();
 
@@ -115,6 +124,7 @@ export async function updateTransaction(
                 await tx.account.update({
                     where: {
                         id: accountId,
+                        userId,
                     },
                     data: {
                         balance: {
@@ -126,6 +136,7 @@ export async function updateTransaction(
                 await tx.account.update({
                     where: {
                         id: existing.accountId,
+                        userId,
                     },
                     data: {
                         balance: {
@@ -137,6 +148,7 @@ export async function updateTransaction(
                 await tx.account.update({
                     where: {
                         id: accountId,
+                        userId,
                     },
                     data: {
                         balance: {
@@ -149,6 +161,7 @@ export async function updateTransaction(
             await tx.transaction.update({
                 where: {
                     id: existing.id,
+                    userId,
                 },
                 data: {
                     title,
@@ -166,7 +179,12 @@ export async function updateTransaction(
     );
 
     revalidatePath("/");
+    revalidatePath("/dashboard");
+    revalidatePath("/accounts");
     revalidatePath("/transactions");
+    revalidatePath("/budgets");
+    revalidatePath("/analytics");
+    revalidatePath("/reports");
     revalidatePath(`/transactions/${transactionId}/edit`);
 
     redirect("/transactions");
