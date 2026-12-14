@@ -42,13 +42,10 @@ model Account {
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  // Income, expenses, refunds, and outgoing transfers
   transactions Transaction[] @relation("SourceAccount")
 
-  // Incoming transfers
   incomingTransfers Transaction[] @relation("DestinationAccount")
 
-  // Imported bank statements
   statementImports StatementImport[]
 
   @@index([userId])
@@ -68,19 +65,18 @@ model Transaction {
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  // Source account
   accountId String
   account   Account @relation("SourceAccount", fields: [accountId], references: [id], onDelete: Cascade)
 
-  // Destination account (only used for transfers)
   toAccountId String?
   toAccount   Account? @relation("DestinationAccount", fields: [toAccountId], references: [id], onDelete: Restrict)
 
-  // Optional CSV import information
   statementImportId String?
   statementImport   StatementImport? @relation(fields: [statementImportId], references: [id], onDelete: SetNull)
 
   sourceRowNumber Int?
+
+  statementTransferLinks StatementTransferLink[]
 
   @@unique([statementImportId, sourceRowNumber])
   @@index([userId, date])
@@ -101,11 +97,28 @@ model StatementImport {
   accountId String
   account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
-  transactions Transaction[]
+  transactions  Transaction[]
+  transferLinks StatementTransferLink[]
 
   @@unique([userId, fileHash])
   @@index([userId, createdAt])
   @@index([accountId])
+}
+
+model StatementTransferLink {
+  id String @id @default(cuid())
+
+  statementImportId String
+  statementImport   StatementImport @relation(fields: [statementImportId], references: [id], onDelete: Cascade)
+
+  transactionId String
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  sourceRowNumber Int
+  direction       String
+
+  @@unique([statementImportId, sourceRowNumber])
+  @@unique([transactionId, direction])
 }
 
 model Budget {
